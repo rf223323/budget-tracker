@@ -2929,12 +2929,12 @@ function pay3Summary(){
 }
 
 // ---------------- Pots (Savings / Stocks & Shares) ----------------
-// Savings and Stocks & Shares are fed from the month tracker; Premium Bonds only moves by transfers.
+// Savings and Stocks & Shares are fed from the month tracker; Crypto only moves by transfers.
 const POT_KEYS = ['savings','stocks','bonds'];
 const POT_DEFS = {
   savings:{label:'Savings Pot', short:'Savings', cls:'sv', auto:'savings'},
   stocks:{label:'Stocks & Shares Pot', short:'Stocks & Shares', cls:'st', auto:'stocks'},
-  bonds:{label:'Premium Bonds Pot', short:'Premium Bonds', cls:'pb', auto:null}
+  bonds:{label:'Crypto Pot', short:'Crypto', cls:'pb', auto:null}
 };
 function potAutoItem(m, potKey){ const a = POT_DEFS[potKey].auto; return a ? m[a] : null; }
 function potTotal(){ return POT_KEYS.reduce((t,k)=>t+potBalance(k), 0); }
@@ -6830,7 +6830,7 @@ function renderTrend(){
           ${legendHtml}
         </div>
         <div class="panel">
-          <div class="panel-head"><h2>Premium Bonds Pot</h2><span class="hint">running balance</span></div>
+          <div class="panel-head"><h2>Crypto Pot</h2><span class="hint">running balance</span></div>
           <div id="bondsPotChart"></div>
         </div>
       </div>`;
@@ -6842,7 +6842,7 @@ function renderTrend(){
         <table class="mt-table">
           <thead>
             <tr class="mt-group"><th class="mt-sticky"></th><th colspan="7"><span class="mt-g mt-g-a">Each month</span></th><th colspan="5"><span class="mt-g mt-g-b">Net worth</span></th></tr>
-            <tr><th class="mt-sticky">Month</th><th class="amt-cell">Starting</th><th class="amt-cell">Current (live)</th><th class="amt-cell">Incoming</th><th class="amt-cell">Weekend</th><th class="amt-cell">Outgoings</th><th class="amt-cell">Savings</th><th class="amt-cell">Left over</th><th class="amt-cell">Savings pot</th><th class="amt-cell">Stocks pot</th><th class="amt-cell">Bonds pot</th><th class="amt-cell">Actual</th><th class="amt-cell">Projected</th></tr>
+            <tr><th class="mt-sticky">Month</th><th class="amt-cell">Starting</th><th class="amt-cell">Current (live)</th><th class="amt-cell">Incoming</th><th class="amt-cell">Weekend</th><th class="amt-cell">Outgoings</th><th class="amt-cell">Savings</th><th class="amt-cell">Left over</th><th class="amt-cell">Savings pot</th><th class="amt-cell">Stocks pot</th><th class="amt-cell">Crypto pot</th><th class="amt-cell">Actual</th><th class="amt-cell">Projected</th></tr>
           </thead>
           <tbody>
             ${keys.map((k,i)=>{
@@ -9064,9 +9064,9 @@ function renderRunway(){
   };
   const C0 = rwCalc(D);
   const H = heroHtml();
-  const poolNames = ['cash'].concat(rwS.sav?['Savings']:[], rwS.stk?['Stocks']:[], rwS.bnd?['Premium Bonds']:[]);
+  const poolNames = ['cash'].concat(rwS.sav?['Savings']:[], rwS.stk?['Stocks']:[], rwS.bnd?['Crypto']:[]);
   const poolsOn = poolNames.length>1 ? poolNames.slice(0,-1).join(', ')+' and '+poolNames[poolNames.length-1] : 'cash only';
-  const top = `<div class="rn-top"><div class="rn-tg"><button type="button" class="${!rwS.wk?'on':''}" data-rw="wk0">Bills only</button><button type="button" class="${rwS.wk?'on':''}" data-rw="wk1">Bills + weekend budget</button></div><div class="rn-tg"><button type="button" class="pool on" style="--pc:var(--accent);cursor:default">Cash<span class="pa"> ${escapeHtml(fmt(D.cash))}</span></button><button type="button" class="pool ${rwS.sav?'on':''}" style="--pc:var(--green)" data-rw="sav"><span class="pk">${rwS.sav?'✓ ':''}</span>Savings<span class="pa"> ${escapeHtml(fmt(D.sav))}</span></button><button type="button" class="pool ${rwS.stk?'on':''}" style="--pc:var(--amber)" data-rw="stk"><span class="pk">${rwS.stk?'✓ ':''}</span>Stocks<span class="pa"> ${escapeHtml(fmt(D.stk))}</span></button><button type="button" class="pool ${rwS.bnd?'on':''}" style="--pc:#a78bfa" data-rw="bnd"><span class="pk">${rwS.bnd?'✓ ':''}</span><span class="pf">Premium </span>Bonds<span class="pa"> ${escapeHtml(fmt(D.bnd))}</span></button></div><div class="rn-cnt">Counting <b>${escapeHtml(fmt(C0.pool))}</b></div></div>`;
+  const top = `<div class="rn-top"><div class="rn-tg"><button type="button" class="${!rwS.wk?'on':''}" data-rw="wk0">Bills only</button><button type="button" class="${rwS.wk?'on':''}" data-rw="wk1">Bills + weekend budget</button></div><div class="rn-tg"><button type="button" class="pool on" style="--pc:var(--accent);cursor:default">Cash<span class="pa"> ${escapeHtml(fmt(D.cash))}</span></button><button type="button" class="pool ${rwS.sav?'on':''}" style="--pc:var(--green)" data-rw="sav"><span class="pk">${rwS.sav?'✓ ':''}</span>Savings<span class="pa"> ${escapeHtml(fmt(D.sav))}</span></button><button type="button" class="pool ${rwS.stk?'on':''}" style="--pc:var(--amber)" data-rw="stk"><span class="pk">${rwS.stk?'✓ ':''}</span>Stocks<span class="pa"> ${escapeHtml(fmt(D.stk))}</span></button><button type="button" class="pool ${rwS.bnd?'on':''}" style="--pc:#a78bfa" data-rw="bnd"><span class="pk">${rwS.bnd?'✓ ':''}</span>Crypto<span class="pa"> ${escapeHtml(fmt(D.bnd))}</span></button></div><div class="rn-cnt">Counting <b>${escapeHtml(fmt(C0.pool))}</b></div></div>`;
   const mx = D.bills[0].amount;
   const rows = D.bills.map(b=>`<div class="rn-row ${rwS.cut[b.id]?'cut':''}"><div class="rn-day">${b.day||'·'}</div><div><div class="nm" style="font-weight:700;">${escapeHtml(b.name)}</div><div class="rn-bar"><i style="width:${b.amount/mx*100}%"></i></div></div><div style="font-weight:800;">${escapeHtml(fmt(b.amount))}</div><button type="button" class="rn-sw ${rwS.cut[b.id]?'on':''}" data-rw="cut" data-id="${b.id}" role="switch" aria-checked="${!!rwS.cut[b.id]}" aria-label="Cut ${escapeHtml(b.name)}"></button></div>`).join('');
   const subs = D.bills.filter(b=>b.cat==='Subscriptions').reduce((t,b)=>t+b.amount,0);
@@ -9076,7 +9076,7 @@ function renderRunway(){
     const r = rwCashSim(D, D.cash);
     if(!r) return `<div class="rn-note ok"><div class="bg">✓</div><div>Your cash on its own covers your bills for the next two years.</div></div>`;
     const last = new Date(r.date.getTime()-86400000);
-    return `<div class="rn-note"><div class="bg">!</div><div>Your cash alone covers you until <b>${fd(last)}</b>. On ${fd(r.date)} your ${rwS.wk?'bills and weekend budget':'bills'} come to <b>${escapeHtml(fmt(r.short))}</b> more than you have in your account, so you would lean on your ${(l=>l.length>1 ? l.slice(0,-1).join(', ')+' and '+l[l.length-1] : l[0])([rwS.sav&&'savings', rwS.stk&&'stocks', rwS.bnd&&'Premium Bonds'].filter(Boolean))} from then.</div></div>`;
+    return `<div class="rn-note"><div class="bg">!</div><div>Your cash alone covers you until <b>${fd(last)}</b>. On ${fd(r.date)} your ${rwS.wk?'bills and weekend budget':'bills'} come to <b>${escapeHtml(fmt(r.short))}</b> more than you have in your account, so you would lean on your ${(l=>l.length>1 ? l.slice(0,-1).join(', ')+' and '+l[l.length-1] : l[0])([rwS.sav&&'savings', rwS.stk&&'stocks', rwS.bnd&&'crypto'].filter(Boolean))} from then.</div></div>`;
   };
   const right = `<div class="rn-k" style="margin-bottom:10px;">What if I buy… (once)</div><div class="rn-slide"><input type="range" id="rwEx" min="0" max="${maxEx}" step="50" value="${Math.min(rwS.extra,maxEx)}" aria-label="One-off purchase"><b id="rwExV">${escapeHtml(fmt(rwS.extra))}</b></div><div class="rn-sub" id="rwExN" style="font-size:14.5px;">${rwS.extra && isFinite(C0.lost)?`That costs <b>${C0.lost} days</b> of runway.`:'Slide to see how many days a purchase costs.'}</div>
     <div class="rn-k" style="margin:26px 0 10px;">What if I add a monthly cost…</div><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;"><div class="rn-stp"><button type="button" data-rw="am" data-v="-25" aria-label="Less">−</button><b>${escapeHtml(fmt(rwS.addM))}</b><button type="button" data-rw="am" data-v="25" aria-label="More">+</button></div><span class="rn-hint">a month, for example car finance</span></div>
@@ -9286,7 +9286,7 @@ function renderPots(){
   const feed = rows.length ? rows.map(r=>`<div class="pt-fr2"><div class="d ${r.type==='in'?'in':'out'}">${iconSvg(r.type==='in' ? 'M12 4v12M7 11l5 5 5-5M5 20h14' : 'M12 20V8M7 13l5-5 5 5M5 4h14')}</div><div class="m"><b>${escapeHtml(r.note || (r.type==='in'?'Money in':'Money out'))}</b><span class="s">${escapeHtml(monthLabelFromKey(r.month))} · ${r.source==='auto'?'Auto':(r.source==='adjustment'?'Adjust':(r.source==='transfer'?'Transfer':'Manual'))}</span></div><div class="a ${r.type==='in'?'pos':'neg'}">${r.type==='in'?'+':'−'}${escapeHtml(fmt(r.amount))}</div>${r.source!=='auto' ? `<button type="button" class="pt-x" data-id="${r.id}" aria-label="Delete this entry" title="Delete">✕</button>` : '<span class="pt-x ph"></span>'}</div>`).join('') : '<div class="empty">No transfers yet</div>';
   el.innerHTML = `<div class="pt">
     <div class="pt-grid">
-      <div class="pt-stage"><div class="pt-stack">${potCardHtml(next2,false,bills,2)}${potCardHtml(next1,false,bills,1)}${potCardHtml(key,true,bills)}</div><div class="pt-tabs" role="tablist">${POT_KEYS.map(k=>`<button type="button" role="tab" aria-selected="${k===key}" class="${k===key?'on':''}" data-pt="${k}">${k==='bonds'?'Bonds':k==='stocks'?'Stocks':'Savings'}</button>`).join('')}</div><div class="pt-hint">Tap a card or a tab to switch.<span class="pt-hov"> Move your mouse over the front one.</span></div></div>
+      <div class="pt-stage"><div class="pt-stack">${potCardHtml(next2,false,bills,2)}${potCardHtml(next1,false,bills,1)}${potCardHtml(key,true,bills)}</div><div class="pt-tabs" role="tablist">${POT_KEYS.map(k=>`<button type="button" role="tab" aria-selected="${k===key}" class="${k===key?'on':''}" data-pt="${k}">${k==='bonds'?'Crypto':k==='stocks'?'Stocks':'Savings'}</button>`).join('')}</div><div class="pt-hint">Tap a card or a tab to switch.<span class="pt-hov"> Move your mouse over the front one.</span></div></div>
       <div class="pt-side"><div class="pt-k">Total in your pots</div><div class="pt-total">${escapeHtml(fmt(total))}</div>${monthsAll!==null?`<div class="pt-pill">${monthsAll.toFixed(1)} months of bills covered</div>`:''}<div class="pt-acts">${act('move','var(--accent)','M7 7h12l-3-3M17 17H5l3 3','Move money','To your current balance')}${act('add','var(--green)','M12 5v14M5 12h14','Add money','From your current balance')}${act('transfer','var(--violet,#a78bfa)','M7 16V4M3 8l4-4 4 4M17 8v12M21 16l-4 4-4-4','Transfer','To another pot')}${act('set','var(--amber)','M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4','Set balance','Records the difference')}</div>${form}</div>
     </div>
     <div class="pt-feed"><div class="pt-fh2"><b>${name} activity</b><span>${rows.length} ${rows.length===1?'entry':'entries'}</span></div>${feed}</div>
