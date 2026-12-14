@@ -1,4 +1,4 @@
-const CACHE_NAME = 'budget-tracker-v15';
+const CACHE_NAME = 'budget-tracker-v16';
 const PRECACHE_URLS = [
   './',
   './index.html',

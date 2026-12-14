@@ -2472,6 +2472,11 @@ const BUILT_IN_CLOUD_CONFIG = {
 };
 const CLOUD_CONFIG_KEY = 'budgetTracker.cloudConfig';
 let cloudDb = null, cloudPushTimer = null;
+// Nothing is uploaded until the cloud copy has been read, so a device holding an old or
+// empty copy can't replace newer figures just by being opened.
+const cloudReady = new Set();   // sync codes read since this profile was loaded
+const openedStamp = {};         // profile id -> when its local copy was last saved, as loaded
+let cloudPulling = null;
 // Tracks the last successful cloud round-trip per profile, purely local UI state
 // (never itself synced) so "last synced" stays meaningful per device.
 function syncStatusKeyFor(profileId){ return `budgetTracker.syncStatus:${profileId}`; }
@@ -2520,6 +2525,7 @@ function bootstrapFromUrlIfNeeded(){
   if(!code) return false;
   const p = activeProfileMeta();
   if(!p || p.syncCode === code) return false;
+  openedStamp[p.id] = 0;   // opening a sync link means "load that budget": the cloud copy wins
   p.syncEnabled = true;
   p.syncCode = code;
   saveProfilesMeta();
@@ -2544,6 +2550,8 @@ function pushToCloud(){
   if(!p || !p.syncEnabled || !p.syncCode) return;
   const db = initCloud();
   if(!db) return;
+  if(!cloudReady.has(p.syncCode)){ syncActiveProfileFromCloud(); return; }   // read first; that uploads if this copy is newer
+  if(isBlankBudget(state)) return;
   clearTimeout(cloudPushTimer);
   const snapshot = JSON.stringify(state);
   const profileId = p.id;
@@ -2560,27 +2568,46 @@ function pullFromCloud(syncCode){
   return db.collection('budgets').doc(syncCode).get()
     .then(doc=> doc.exists ? doc.data() : null);
 }
+// A budget with nothing entered in it. It must never replace real figures in the cloud
+// (a deliberate Reset sets __wiped, so that one does carry across).
+function isBlankBudget(s){
+  if(!s || s.__wiped) return false;
+  const used = x => !!x && !!Number(x.amount);
+  const inMonth = m => !!Number(m.startingBalance) || (m.incoming||[]).some(used) || (m.outgoings||[]).some(used)
+    || used(m.savings) || used(m.stocks) || Object.values(m.weekly||{}).some(used);
+  return !Object.values(s.months||{}).some(inMonth)
+    && !Object.values(s.pots||{}).some(pot=>(pot.manualLedger||[]).length)
+    && !(s.pay3||[]).length;
+}
 // Reconciles the CURRENT profile with its cloud copy: whichever was saved more recently wins.
 function syncActiveProfileFromCloud(){
   const p = activeProfileMeta();
-  if(!p || !p.syncEnabled || !p.syncCode) return;
-  const startedForId = p.id;
-  const localUpdatedAt = state.__updatedAt || 0;
-  pullFromCloud(p.syncCode).then(cloudDoc=>{
+  if(!p || !p.syncEnabled || !p.syncCode || !initCloud()) return;
+  const code = p.syncCode, startedForId = p.id;
+  if(cloudPulling === code) return;
+  cloudPulling = code;
+  // Compare using the time the copy was opened: automatic saves while loading don't make old figures new.
+  const localUpdatedAt = startedForId in openedStamp ? openedStamp[startedForId] : (state.__updatedAt || 0);
+  pullFromCloud(code).then(cloudDoc=>{
+    cloudPulling = null;
     if(profilesMeta.activeId !== startedForId) return; // user switched away while this was in flight
+    cloudReady.add(code);
+    delete openedStamp[startedForId];
     setSyncStatus(startedForId, 'synced');
     if(!cloudDoc){ pushToCloud(); return; }
-    if((cloudDoc.updatedAt||0) > localUpdatedAt){
-      try{
-        state = JSON.parse(cloudDoc.data);
-        normalizeState();
-        save();
-        render();
-      }catch(e){ console.error('Bad cloud data', e); }
-    } else if((cloudDoc.updatedAt||0) < localUpdatedAt){
+    let cloud;
+    try{ cloud = JSON.parse(cloudDoc.data); }catch(e){ console.error('Bad cloud data', e); return; }
+    const cloudAt = cloud.__updatedAt || cloudDoc.updatedAt || 0;
+    if(cloudAt > localUpdatedAt || (isBlankBudget(state) && !isBlankBudget(cloud))){
+      state = cloud;
+      normalizeState();
+      save();
+      render();
+    } else if((state.__updatedAt||0) > cloudAt){
       pushToCloud();
     }
   }).catch(e=>{
+    cloudPulling = null;
     console.error('Cloud pull failed', e);
     setSyncStatus(startedForId, 'error');
   });
@@ -2589,9 +2616,16 @@ function syncActiveProfileFromCloud(){
 let state = load();
 normalizeState();
 function load(){
+  cloudReady.clear();
+  const id = profilesMeta.activeId;
+  openedStamp[id] = 0;
   try{
-    const raw = localStorage.getItem(dataKeyFor(profilesMeta.activeId));
-    if(raw) return JSON.parse(raw);
+    const raw = localStorage.getItem(dataKeyFor(id));
+    if(raw){
+      const data = JSON.parse(raw);
+      openedStamp[id] = data.__updatedAt || 0;
+      return data;
+    }
   }catch(e){}
   return defaultState();
 }
@@ -9550,7 +9584,6 @@ function renderSettings(){
     syncNowBtn.disabled = true;
     const original = syncNowBtn.textContent;
     syncNowBtn.textContent = 'Syncing…';
-    save();
     syncActiveProfileFromCloud();
     setTimeout(()=>{ syncNowBtn.disabled = false; syncNowBtn.textContent = original; }, 900);
   };
@@ -9566,6 +9599,8 @@ function renderSettings(){
         p.syncEnabled = true;
         p.syncCode = code;
         saveProfilesMeta();
+        cloudReady.add(code);
+        delete openedStamp[p.id];
         save();
         updateUrlHashForSyncCode(code);
         currentView = 'month';
@@ -9581,6 +9616,8 @@ function renderSettings(){
     openConfirmModal('Reset this profile\'s data?', 'This clears every tracked month and setting for the current profile only. Other profiles are unaffected. This cannot be undone.', ()=>{
       localStorage.removeItem(dataKeyFor(profilesMeta.activeId));
       state = defaultState();
+      state.__wiped = true;
+      normalizeState();
       save();
       currentView='month';
       render();
@@ -10270,8 +10307,13 @@ document.getElementById('themeSelect').onchange = e=>{
   save(); render();
 };
 
+bootstrapFromUrlIfNeeded();
 render();
-if(bootstrapFromUrlIfNeeded()) render();
+// Pasting a sync link into a tab that is already open only changes the hash, so reload to act on it.
+window.addEventListener('hashchange', ()=>{
+  const code = getHashSyncCode(), p = activeProfileMeta();
+  if(code && p && p.syncCode !== code) location.reload();
+});
 (function(){
   const p = activeProfileMeta();
   if(p && p.syncEnabled && p.syncCode) updateUrlHashForSyncCode(p.syncCode);
